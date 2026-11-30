@@ -144,7 +144,7 @@ $("sd").min=$("md2").min=iso(new Date());
 function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",4500)}
 function openB(s,d,t){$("fm").hidden=false;$("tk").hidden=true;chooseService(s||"");if(d)$("md2").value=d;if(t)$("mt").value=t;$("md").showModal()}
 $("md").addEventListener("click",e=>{if(e.target===$("md"))$("md").close()});
-function go(u){const a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove()}
+function go(u){window.location.href=u}
 async function send(e){
 e.preventDefault();
 
