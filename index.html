@@ -147,6 +147,7 @@ $("md").addEventListener("click",e=>{if(e.target===$("md"))$("md").close()});
 function go(u){window.location.href=u}
 async function send(e){
 e.preventDefault();
+alert('Le formulaire répond bien !');
 
 const plate=$("ml").value.trim().toUpperCase();
 $("ml").value=plate;
