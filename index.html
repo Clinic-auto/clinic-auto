@@ -187,13 +187,18 @@ Dans un délai de moins de 24 heures, un membre de notre équipe professionnelle
 </div>
 <div class="success-footer">
 La Clinique Automobile CNM, votre partenaire de confiance pour le diagnostic et l'entretien automobile.
-</div>`;
+</div>
+<button type="button" onclick="resetBooking()" style="margin-top:18px;padding:12px 35px;border:0;border-radius:10px;background:#123b63;color:white;font-weight:bold;cursor:pointer">OK</button>`;
 }else{
 t.textContent=m;
 }
 t.style.display="block";
 clearTimeout(window.toastTimer);
 window.toastTimer=setTimeout(()=>t.style.display="none",8000);
+}
+function resetBooking(){
+$("booking-form").reset();
+$("toast").style.display="none";
 }
 function openB(s,d,t){$("fm").hidden=false;$("tk").hidden=true;chooseService(s||"");if(d)$("md2").value=d;if(t)$("mt").value=t;$("md").showModal()}
 $("md").addEventListener("click",e=>{if(e.target===$("md"))$("md").close()});
