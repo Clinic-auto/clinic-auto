@@ -441,7 +441,11 @@ tbody tr:hover{background:#fffaf3}
   .finance-form { grid-template-columns: 1fr; }
 }
 
-</style>
+
+.admin-tools-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.danger-btn{background:#a32626;color:#fff;box-shadow:none}
+#adminToolsMessage{font-size:13px;color:#777}
+\n</style>
 </head>
 <body>
 
@@ -517,6 +521,17 @@ tbody tr:hover{background:#fffaf3}
     </table>
   </div>
   <p id="financeMessage" role="status"></p>
+</section>
+
+
+<section class="panel" id="admin-tools">
+  <h2>Rapports et maintenance</h2>
+  <p>Exporter les données de CLINIC-AUTO ou préparer une réinitialisation.</p>
+  <div class="admin-tools-actions">
+    <button type="button" id="reportBtn">Générer le rapport PDF</button>
+    <button type="button" id="resetDataBtn" class="danger-btn hidden" disabled>Réinitialiser les données</button>
+  </div>
+  <p id="adminToolsMessage" role="status"></p>
 </section>
 
 <section class="panel">
@@ -604,6 +619,8 @@ function statusLabel(value){
 
 
 let payments = [];
+let isAdmin = false;
+let reportGenerated = false;
 
 function money(value, currency) {
   const n = Number(value || 0);
@@ -727,6 +744,142 @@ $("paymentsBody").addEventListener("click", async e => {
   await loadPayments();
 });
 
+
+async function getAllRows(table, columns) {
+  let all = [];
+  let start = 0;
+  while (true) {
+    const {data, error} = await db.from(table)
+      .select(columns).range(start, start + 999);
+    if (error) throw error;
+    const batch = data || [];
+    all = all.concat(batch);
+    if (batch.length < 1000) break;
+    start += 1000;
+  }
+  return all;
+}
+
+$("reportBtn").addEventListener("click", async () => {
+  const win = window.open("", "_blank");
+  if (!win) {
+    alert("Autorise les fenêtres pop-up pour générer le rapport.");
+    return;
+  }
+
+  $("reportBtn").disabled = true;
+  $("adminToolsMessage").textContent = "Préparation du rapport...";
+  try {
+    const [appts, clients, vehicles, servicesData, pays] = await Promise.all([
+      getAllRows("appointments", "id,customer_id,vehicle_id,service_id,requested_at,scheduled_at,status,customer_notes,admin_notes"),
+      getAllRows("customers", "id,full_name,phone,email"),
+      getAllRows("vehicles", "id,customer_id,make,model,plate"),
+      getAllRows("services", "id,name"),
+      getAllRows("payments", "id,appointment_id,amount,currency,status,payment_method,reference,notes,paid_at,created_at")
+    ]);
+
+    const cm = Object.fromEntries(clients.map(x => [x.id,x]));
+    const vm = Object.fromEntries(vehicles.map(x => [x.id,x]));
+    const sm = Object.fromEntries(servicesData.map(x => [x.id,x]));
+    const am = Object.fromEntries(appts.map(x => [x.id,x]));
+
+    const usd = pays.filter(x=>x.status==="paye"&&x.currency==="USD")
+      .reduce((n,x)=>n+Number(x.amount),0);
+    const cdf = pays.filter(x=>x.status==="paye"&&x.currency==="CDF")
+      .reduce((n,x)=>n+Number(x.amount),0);
+    const pending = pays.filter(x=>x.status==="en_attente").length;
+
+    const rows = appts.map(a => {
+      const c=cm[a.customer_id]||{};
+      const v=vm[a.vehicle_id]||{};
+      const service=sm[a.service_id]||{};
+      return `<tr><td>${esc(c.full_name||"—")}</td><td>${esc(c.phone||"—")}</td><td>${esc([v.make,v.model].filter(Boolean).join(" ")||"—")} ${esc(v.plate||"")}</td><td>${esc(service.name||"—")}</td><td>${esc(dateText(a.scheduled_at||a.requested_at))}</td><td>${esc(statusLabel(a.status))}</td></tr>`;
+    }).join("");
+
+    const paymentRows = pays.map(p => {
+      const a=am[p.appointment_id]||{};
+      const c=cm[a.customer_id]||{};
+      return `<tr><td>${esc(dateText(p.paid_at||p.created_at))}</td><td>${esc(c.full_name||"Sans rendez-vous lié")}</td><td>${esc(money(p.amount,p.currency))}</td><td>${esc(p.status)}</td><td>${esc(p.payment_method||"—")}</td><td>${esc(p.reference||"—")}</td></tr>`;
+    }).join("");
+
+    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Rapport CLINIC-AUTO</title>
+<style>
+body{font-family:Arial,sans-serif;color:#222;margin:25px}
+h1{color:#b76500;margin-bottom:4px}h2{margin-top:28px;border-bottom:2px solid #e89a25;padding-bottom:7px}
+.summary{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
+.card{border:1px solid #ddd;padding:12px;border-radius:8px;min-width:130px}
+.card b{display:block;font-size:20px;margin-top:7px}
+table{width:100%;border-collapse:collapse;font-size:10px;margin-top:12px}
+th,td{border:1px solid #ddd;padding:7px;text-align:left}
+th{background:#f5e5ce}
+@media print{body{margin:10mm}.no-print{display:none}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body>
+<h1>CLINIC-AUTO</h1><div>Rapport général de gestion — Généré le ${esc(new Date().toLocaleString("fr-FR"))}</div>
+<div class="summary">
+<div class="card">Rendez-vous<b>${appts.length}</b></div>
+<div class="card">Clients<b>${clients.length}</b></div>
+<div class="card">Véhicules<b>${vehicles.length}</b></div>
+<div class="card">Paiements<b>${pays.length}</b></div>
+<div class="card">En attente<b>${pending}</b></div>
+<div class="card">Recettes USD<b>${esc(money(usd,"USD"))}</b></div>
+<div class="card">Recettes CDF<b>${esc(money(cdf,"CDF"))}</b></div>
+</div>
+<h2>Liste des rendez-vous</h2>
+<table><thead><tr><th>Client</th><th>Téléphone</th><th>Véhicule</th><th>Prestation</th><th>Date</th><th>Statut</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Aucun rendez-vous</td></tr>'}</tbody></table>
+<h2>Historique des paiements</h2>
+<table><thead><tr><th>Date</th><th>Client</th><th>Montant</th><th>Statut</th><th>Mode</th><th>Référence</th></tr></thead><tbody>${paymentRows||'<tr><td colspan="6">Aucun paiement</td></tr>'}</tbody></table>
+<p class="no-print"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></p>
+</body></html>`;
+
+    win.onload = () => {
+      win.focus();
+      win.print();
+      const saved = confirm("As-tu bien enregistré le rapport au format PDF ?");
+      reportGenerated = saved && isAdmin;
+      $("resetDataBtn").disabled = !reportGenerated;
+      $("adminToolsMessage").textContent = saved
+        ? "Rapport PDF confirmé. Réinitialisation disponible."
+        : "Enregistre d'abord le rapport PDF pour continuer.";
+    };
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  } catch (error) {
+    win.close();
+    $("adminToolsMessage").textContent = "Erreur rapport : " + error.message;
+  } finally {
+    $("reportBtn").disabled = false;
+  }
+});
+
+$("resetDataBtn").addEventListener("click", async () => {
+  if (!isAdmin || !reportGenerated) return;
+  if (!confirm("ATTENTION : supprimer tous les paiements, rendez-vous, véhicules et clients ? Les services et comptes administrateurs seront conservés.")) return;
+  const phrase = prompt('Pour confirmer, écris exactement : SUPPRIMER');
+  if (phrase !== "SUPPRIMER") {
+    alert("Réinitialisation annulée.");
+    return;
+  }
+
+  const btn=$("resetDataBtn");
+  btn.disabled=true;
+  btn.textContent="Réinitialisation...";
+  const {data,error}=await db.rpc("admin_reset_operational_data");
+  btn.textContent="Réinitialiser les données";
+
+  if(error) {
+    $("adminToolsMessage").textContent="Erreur : "+error.message;
+    btn.disabled=false;
+    return;
+  }
+
+  reportGenerated=false;
+  $("adminToolsMessage").textContent="Réinitialisation terminée : "+JSON.stringify(data);
+  await loadAppointments();
+  await loadPayments();
+  alert("Les données opérationnelles ont été réinitialisées.");
+});
+
 async function checkSession(){
  const {data:{session}}=await db.auth.getSession();
  if(session) await openAdmin(session.user);
@@ -743,6 +896,11 @@ async function openAdmin(user){
   showError("Diagnostic : UID connecté = "+user.id+" | Erreur = "+(error?.message||"Profil absent ou rôle non autorisé"));
   return;
  }
+ isAdmin = profile.role === "admin";
+ reportGenerated = false;
+ $("resetDataBtn").classList.toggle("hidden", !isAdmin);
+ $("resetDataBtn").disabled = true;
+ $("adminToolsMessage").textContent = "";
  $("loginView").classList.add("hidden");
  $("adminView").classList.remove("hidden");
  $("welcomeName").textContent=(profile.full_name||user.email)+" · "+profile.role;
