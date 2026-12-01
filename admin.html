@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration | CLINIC-AUTO</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+ --ink:#0b0b0b;
+ --or:#ff8a00;
+ --gold:#ffc400;
+ --cream:#f6f3ee;
+ --bg:#f5f3ef;
+ --white:#fff;
+ --muted:#77736d;
+ --border:#e9e3da;
+ --gradient:linear-gradient(135deg,#ff8a00,#ffc400);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+ margin:0;background:var(--bg);color:var(--ink);
+ font-family:Barlow,Arial,sans-serif;min-height:100vh;
+}
+button,input,select{font:inherit}
+button{
+ border:0;border-radius:11px;padding:12px 18px;
+ background:var(--gradient);color:#111;font-weight:800;
+ cursor:pointer;transition:transform .2s,box-shadow .2s;
+ box-shadow:0 5px 16px rgba(255,138,0,.2);
+}
+button:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(255,138,0,.3)}
+button:disabled{opacity:.6;cursor:not-allowed}
+.hidden{display:none!important}
+
+/* Connexion */
+.login-wrap{
+ min-height:100vh;display:grid;place-items:center;padding:22px;
+ background:radial-gradient(ellipse at 50% 35%,#38200a 0%,#15110c 42%,#080808 78%);
+}
+.login{
+ width:100%;max-width:420px;padding:36px 30px;
+ background:#fff;border:1px solid #ffffff30;border-radius:23px;
+ box-shadow:0 25px 80px #0008;
+}
+.logo{
+ font-size:27px;font-weight:900;letter-spacing:1px;
+ text-align:center;color:#111;
+}
+.logo span{color:var(--or)}
+.subtitle{
+ text-align:center;color:#777;font-size:11px;
+ font-weight:800;letter-spacing:3px;margin:9px 0 30px;
+}
+label{display:block;font-size:12px;font-weight:800;margin:17px 0 8px}
+input,select{
+ width:100%;padding:13px 14px;border:1px solid var(--border);
+ border-radius:11px;background:#fff;color:#222;outline:none;
+ transition:border .2s,box-shadow .2s;
+}
+input:focus,select:focus{
+ border-color:var(--or);box-shadow:0 0 0 3px #ff8a001c;
+}
+.login button{width:100%;margin-top:24px;padding:15px}
+.error{color:#c62828;font-size:13px;margin-top:13px}
+
+/* En-tête */
+header{
+ position:sticky;top:0;z-index:10;
+ background:rgba(10,10,10,.97);color:#fff;
+ padding:17px max(5%,calc((100% - 1200px)/2));
+ display:flex;align-items:center;justify-content:space-between;gap:15px;
+ border-bottom:2px solid var(--or);
+ box-shadow:0 8px 25px #0002;
+}
+header strong{font-size:21px;font-weight:900;letter-spacing:2px}
+header strong::first-letter{color:var(--or)}
+header small{display:block;color:#aaa;font-size:11px;letter-spacing:1.5px;margin-top:4px}
+header button{
+ background:#ffffff12;color:#fff;border:1px solid #ffffff45;
+ box-shadow:none;padding:10px 15px;
+}
+header button:hover{background:var(--or);color:#111}
+
+/* Contenu */
+main{max-width:1200px;margin:34px auto;padding:0 20px 45px}
+.welcome{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:14px;flex-wrap:wrap;margin-bottom:25px;
+}
+h1{font-size:29px;line-height:1.2;margin:0;color:#111;font-weight:900}
+.welcome h1::after{
+ content:"";display:block;width:48px;height:4px;
+ margin-top:10px;border-radius:9px;background:var(--gradient);
+}
+.muted{color:var(--muted);font-size:13px;margin-top:9px}
+#refreshBtn{padding:12px 20px}
+
+/* Statistiques */
+.stats{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:16px;margin:24px 0;
+}
+.stat{
+ position:relative;overflow:hidden;background:#fff;
+ border:1px solid var(--border);border-radius:17px;
+ padding:21px;box-shadow:0 5px 20px #21130008;
+ transition:transform .2s,box-shadow .2s;
+}
+.stat:hover{transform:translateY(-3px);box-shadow:0 12px 28px #21130012}
+.stat::before{
+ content:"";position:absolute;left:0;top:0;bottom:0;width:4px;
+ background:var(--gradient);
+}
+.stat span{font-size:12px;color:#777;font-weight:700;letter-spacing:.3px}
+.stat strong{display:block;font-size:32px;color:#111;margin-top:12px;font-weight:900}
+.stat:nth-child(2)::before{background:#e7a000}
+.stat:nth-child(3)::before{background:#26965a}
+.stat:nth-child(4)::before{background:#1769aa}
+
+/* Rendez-vous */
+.panel{
+ background:#fff;border:1px solid var(--border);
+ border-radius:18px;overflow:hidden;
+ box-shadow:0 8px 28px #21130009;
+}
+.panel-head{
+ padding:21px;display:flex;justify-content:space-between;
+ align-items:center;gap:15px;flex-wrap:wrap;
+ border-bottom:1px solid var(--border);
+}
+.panel-head h2{font-size:18px;margin:0;font-weight:900}
+.filters{display:flex;gap:10px;flex-wrap:wrap}
+.filters input{max-width:250px;min-width:190px}
+.filters select{min-width:175px}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:850px}
+th,td{
+ text-align:left;padding:15px 16px;
+ border-bottom:1px solid #f0ece6;font-size:13px;
+}
+th{
+ background:#faf8f4;color:#777;font-size:10px;
+ font-weight:900;letter-spacing:1px;text-transform:uppercase;
+}
+td strong{color:#111;font-weight:800}
+tbody tr:hover{background:#fffaf3}
+.status{
+ padding:9px;border:1px solid #e8dfd3;border-radius:9px;
+ background:#fff;max-width:165px;font-size:12px;font-weight:700;
+}
+.status:focus{border-color:var(--or)}
+.empty{text-align:center;color:var(--muted);padding:38px}
+.notice{
+ font-size:12px;color:var(--muted);padding:15px 20px;
+ background:#fcfbf9;
+}
+@media(max-width:850px){
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main{margin:25px auto}
+}
+@media(max-width:560px){
+ .login{padding:30px 22px}
+ header{padding:14px 17px}
+ header strong{font-size:18px}
+ header small{font-size:10px}
+ main{padding:0 13px 30px;margin:23px auto}
+ h1{font-size:24px}
+ .stats{gap:10px;margin:19px 0}
+ .stat{padding:16px 14px;border-radius:14px}
+ .stat span{font-size:11px}
+ .stat strong{font-size:27px;margin-top:9px}
+ .panel{border-radius:14px}
+ .panel-head{padding:17px 14px}
+ .panel-head h2{width:100%;font-size:16px}
+ .filters{width:100%;display:grid;grid-template-columns:1fr}
+ .filters input,.filters select{max-width:none;min-width:0}
+ #refreshBtn{padding:11px 14px}
+}
+
+#appointmentDialog{
+ width:min(560px,calc(100% - 24px));max-height:90vh;
+ border:0;border-radius:20px;padding:0;
+ box-shadow:0 25px 80px #0005;color:#171717;
+}
+#appointmentDialog::backdrop{background:#090909b8;backdrop-filter:blur(4px)}
+.detail-head{
+ padding:21px 24px;background:linear-gradient(135deg,#ff8a00,#ffc400);
+ display:flex;justify-content:space-between;align-items:center;
+}
+.detail-head h2{margin:0;font-size:19px;font-weight:900}
+.detail-body{padding:22px;display:grid;gap:14px}
+.detail-body label{font-size:12px;font-weight:800;color:#555}
+.detail-body input,.detail-body select,.detail-body textarea{
+ width:100%;margin-top:6px;padding:12px;border:1px solid #e5ded5;
+ border-radius:10px;background:#fff;font:inherit;color:#171717;
+}
+.detail-body textarea{min-height:95px;resize:vertical}
+.detail-actions{display:flex;gap:10px;justify-content:flex-end;padding:0 22px 22px}
+.detail-actions button{padding:12px 17px;border:0;border-radius:10px;font-weight:800;cursor:pointer}
+#saveDetails{background:linear-gradient(135deg,#ff8a00,#ffc400);color:#111}
+#closeDetails{background:#eee;color:#333}
+.action-btn{padding:9px 12px;border:0;border-radius:9px;background:#111;color:#ffc400;font-weight:800;cursor:pointer}
+@media(max-width:560px){
+ #appointmentDialog{border-radius:16px}
+ .detail-body{padding:17px}
+ .detail-actions{padding:0 17px 17px}
+}
+
+.wa-btn{
+ display:inline-block;margin:5px 0;padding:9px 12px;
+ border-radius:9px;background:#168b52;color:white;
+ font-size:12px;font-weight:800;text-decoration:none;
+}
+.wa-btn:hover{background:#106c3e}
+
+
+.finance-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
+.finance-card{background:#171717;border:1px solid #333;border-radius:14px;padding:16px}
+.finance-card small{color:#aaa;display:block;margin-bottom:8px}
+.finance-card strong{font-size:22px;color:#ffc400}
+.finance-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.finance-form label{display:block;color:#ccc;font-size:13px}
+.finance-form input,.finance-form select,.finance-form textarea{width:100%;padding:12px;margin-top:6px;border:1px solid #444;border-radius:9px;background:#101010;color:white}
+.finance-form button{background:linear-gradient(135deg,#ff8a00,#ffc400);border:0;border-radius:9px;padding:13px;font-weight:bold;color:#111}
+.finance-table{width:100%;border-collapse:collapse;margin-top:16px;min-width:650px}
+.finance-table th,.finance-table td{padding:12px;text-align:left;border-bottom:1px solid #333}
+.finance-table th{color:#ffc400}
+.finance-scroll{overflow-x:auto}
+@media(max-width:700px){.finance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-form{grid-template-columns:1fr}}
+
+
+/* DESIGN PREMIUM - GESTION DES RENDEZ-VOUS */
+.appointments-wrap{
+  margin:0 18px 16px;
+  overflow-x:auto;
+  border:1px solid #303030;
+  border-radius:15px;
+  background:#111;
+  scrollbar-width:thin;
+  scrollbar-color:#ff8a00 #171717;
+}
+.appointments-table{
+  width:100%;
+  min-width:950px;
+  border-collapse:separate;
+  border-spacing:0;
+}
+.appointments-table thead{
+  background:linear-gradient(110deg,#24201b,#171717);
+}
+.appointments-table th{
+  padding:17px 15px;
+  color:#ffc04a;
+  font-size:11px;
+  font-weight:900;
+  letter-spacing:1px;
+  text-transform:uppercase;
+  text-align:left;
+  border-bottom:1px solid #493018;
+  white-space:nowrap;
+}
+.appointments-table td{
+  padding:16px 15px;
+  color:#eee;
+  font-size:13px;
+  line-height:1.6;
+  border-bottom:1px solid #292929;
+  vertical-align:middle;
+}
+.appointments-table tbody tr{
+  background:#151515;
+  transition:background .2s ease;
+}
+.appointments-table tbody tr:nth-child(even){
+  background:#191919;
+}
+.appointments-table tbody tr:hover{
+  background:#292117;
+}
+.appointments-table tbody tr:last-child td{
+  border-bottom:0;
+}
+.appointments-table td strong{
+  color:#fff;
+  font-weight:800;
+}
+.appointments-table .muted{
+  color:#999;
+  font-size:11px;
+}
+.appointments-table .status{
+  min-width:145px;
+  padding:10px 28px 10px 11px;
+  border:1px solid #694018;
+  border-radius:10px;
+  background:#211a13;
+  color:#ffc04a;
+  font-size:12px;
+  font-weight:800;
+  cursor:pointer;
+}
+.appointments-table .status:focus{
+  outline:2px solid #ff8a00;
+  outline-offset:2px;
+}
+.appointments-table .action-btn{
+  display:inline-block;
+  margin:3px 3px 5px 0;
+  padding:10px 13px;
+  border:1px solid #6e430f;
+  border-radius:9px;
+  background:linear-gradient(135deg,#292016,#17120d);
+  color:#ffc04a;
+  font-size:12px;
+  font-weight:900;
+  transition:all .2s ease;
+}
+.appointments-table .action-btn:hover{
+  background:linear-gradient(135deg,#ff8a00,#ffc400);
+  color:#171717;
+}
+.appointments-table .wa-btn{
+  display:inline-block;
+  margin:3px 0;
+  padding:10px 13px;
+  border-radius:9px;
+  background:#126b40;
+  color:white;
+  font-size:12px;
+  font-weight:900;
+  text-decoration:none;
+}
+.appointments-table .wa-btn:hover{
+  background:#168b51;
+}
+@media(max-width:700px){
+  .appointments-wrap{
+    margin:0 10px 12px;
+    border-radius:11px;
+  }
+  .appointments-table{
+    min-width:900px;
+  }
+  .appointments-table th,
+  .appointments-table td{
+    padding:13px 11px;
+  }
+}
+
+
+/* OPTIMISATION GRAND ÉCRAN CLINIC-AUTO */
+@media (min-width: 1100px) {
+  main {
+    max-width: 1600px;
+    padding-left: 34px;
+    padding-right: 34px;
+    margin: 38px auto;
+  }
+
+  header {
+    padding-left: max(34px, calc((100% - 1532px)/2));
+    padding-right: max(34px, calc((100% - 1532px)/2));
+  }
+
+  .welcome { margin-bottom: 30px; }
+
+  h1 { font-size: 34px; }
+
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 22px;
+    margin: 28px 0;
+  }
+
+  .stat { padding: 25px; }
+  .stat strong { font-size: 36px; }
+
+  .panel {
+    margin-bottom: 28px;
+    border-radius: 20px;
+  }
+
+  #finance-section { padding: 26px; }
+
+  #finance-section > h2 { font-size: 23px; }
+  #finance-section > p { font-size: 14px; }
+
+  .finance-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .finance-card { padding: 23px; }
+  .finance-card strong { font-size: 26px; }
+
+  .finance-form {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .finance-table { min-width: 0; }
+  .finance-table th, .finance-table td { padding: 16px; }
+
+  .panel-head { padding: 25px 28px; }
+  .panel-head h2 { font-size: 21px; }
+
+  .appointments-wrap {
+    margin: 0 22px 20px;
+  }
+
+  .appointments-table {
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  .appointments-table th,
+  .appointments-table td {
+    padding: 18px 16px;
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 1500px) {
+  main { max-width: 1700px; }
+  .stats { gap: 26px; }
+  .stat { padding: 29px; }
+  .appointments-table th,
+  .appointments-table td { padding: 20px; }
+}
+
+/* PETITS ÉCRANS : CONSERVATION DU RESPONSIVE */
+@media (max-width: 1099px) {
+  main { max-width: 1200px; }
+  .appointments-table { min-width: 950px; }
+}
+
+@media (max-width: 700px) {
+  .finance-table { min-width: 650px; }
+  .finance-form { grid-template-columns: 1fr; }
+}
+
+</style>
+</head>
+<body>
+
+<section id="loginView" class="login-wrap">
+ <form class="login" id="loginForm">
+  <div class="logo">CLINIC<span>-AUTO</span></div>
+  <div class="subtitle">ESPACE D'ADMINISTRATION</div>
+  <label for="email">Adresse e-mail</label>
+  <input id="email" type="email" autocomplete="username" required placeholder="admin@clinic-auto.com">
+  <label for="password">Mot de passe</label>
+  <input id="password" type="password" autocomplete="current-password" required placeholder="Votre mot de passe">
+  <button id="loginBtn" type="submit">Se connecter</button>
+  <div id="loginError" class="error" role="alert"></div>
+ </form>
+</section>
+
+<div id="adminView" class="hidden">
+<header>
+ <div><strong>CLINIC-AUTO</strong><small>Gestion de l'atelier</small></div>
+ <button id="logoutBtn">Déconnexion</button>
+</header>
+<main>
+ <div class="welcome">
+  <div><h1>Tableau de bord</h1><div class="muted" id="welcomeName">Administration</div></div>
+  <button id="refreshBtn">Actualiser</button>
+ </div>
+ <section class="stats">
+  <div class="stat"><span>Total rendez-vous</span><strong id="total">0</strong></div>
+  <div class="stat"><span>Nouvelles demandes</span><strong id="newCount">0</strong></div>
+  <div class="stat"><span>Confirmés</span><strong id="confirmed">0</strong></div>
+  <div class="stat"><span>Terminés</span><strong id="finished">0</strong></div>
+ </section>
+ 
+<section class="panel" id="finance-section">
+  <h2>Gestion financière</h2>
+  <p>Suivi des paiements et des recettes de CLINIC-AUTO</p>
+  <div class="finance-grid">
+    <div class="finance-card"><small>Recettes encaissées (USD)</small><strong id="finUsd">$0.00</strong></div>
+    <div class="finance-card"><small>Recettes encaissées (CDF)</small><strong id="finCdf">0 CDF</strong></div>
+    <div class="finance-card"><small>Paiements en attente</small><strong id="finPending">0</strong></div>
+    <div class="finance-card"><small>Nombre de paiements</small><strong id="finCount">0</strong></div>
+  </div>
+  <h3>Enregistrer un paiement</h3>
+  <form id="paymentForm" class="finance-form">
+    <label>Rendez-vous (facultatif)
+      <select id="payAppointment"><option value="">Sans rendez-vous lié</option></select>
+    </label>
+    <label>Montant
+      <input id="payAmount" type="number" min="0.01" step="0.01" required placeholder="Ex. 50">
+    </label>
+    <label>Devise
+      <select id="payCurrency"><option value="USD">USD ($)</option><option value="CDF">CDF</option></select>
+    </label>
+    <label>Statut
+      <select id="payStatus"><option value="paye">Payé / encaissé</option><option value="en_attente">En attente</option></select>
+    </label>
+    <label>Mode de paiement
+      <select id="payMethod"><option value="">Non précisé</option><option>Espèces</option><option>Mobile Money</option><option>Banque</option><option>Carte</option></select>
+    </label>
+    <label>Référence (facultatif)
+      <input id="payReference" placeholder="Référence de transaction">
+    </label>
+    <label style="grid-column:1/-1">Notes (facultatif)
+      <input id="payNotes" placeholder="Détails du paiement">
+    </label>
+    <button type="submit">Enregistrer le paiement</button>
+  </form>
+  <h3 style="margin-top:25px">Historique des paiements</h3>
+  <div class="finance-scroll">
+    <table class="finance-table">
+      <thead><tr><th>Date</th><th>Client / RDV</th><th>Montant</th><th>Statut</th><th>Mode</th><th>Action</th></tr></thead>
+      <tbody id="paymentsBody"><tr><td colspan="6">Chargement...</td></tr></tbody>
+    </table>
+  </div>
+  <p id="financeMessage" role="status"></p>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+   <h2>Gestion des rendez-vous</h2>
+   <div class="filters">
+    <input id="search" type="search" placeholder="Rechercher client, plaque...">
+    <select id="filter">
+     <option value="">Tous les statuts</option>
+     <option value="nouvelle_demande">Nouvelle demande</option>
+     <option value="en_attente">En attente</option>
+     <option value="confirmee">Confirmée</option>
+     <option value="en_cours">En cours</option>
+     <option value="terminee">Terminée</option>
+     <option value="annulee">Annulée</option>
+    </select>
+   </div>
+  </div>
+  <div class="table-wrap appointments-wrap">
+   <table class="appointments-table">
+    <thead><tr><th>Client</th><th>Téléphone</th><th>Véhicule</th><th>Prestation</th><th>Date prévue</th><th>Statut</th><th>Fiche</th></tr></thead>
+    <tbody id="appointmentsBody"><tr><td colspan="7" class="empty">Chargement...</td></tr></tbody>
+   </table>
+  </div>
+  <div class="notice" id="resultInfo">Chargement des rendez-vous...</div>
+ </section>
+</main>
+<dialog id="appointmentDialog">
+ <div class="detail-head">
+  <h2>Fiche du rendez-vous</h2>
+  <button type="button" id="closeDetails" aria-label="Fermer">✕</button>
+ </div>
+ <form id="detailsForm">
+  <div class="detail-body">
+   <div id="detailCustomer" class="muted"></div>
+   <label>Date et heure prévues
+    <input id="detailDate" type="datetime-local">
+   </label>
+   <label>Statut du rendez-vous
+    <select id="detailStatus"></select>
+   </label>
+   <label>Notes du client
+    <textarea id="detailCustomerNotes" readonly></textarea>
+   </label>
+   <label>Notes administratives
+    <textarea id="detailAdminNotes" placeholder="Ajouter une observation sur le véhicule ou l'intervention..."></textarea>
+   </label>
+  </div>
+  <div class="detail-actions">
+   <button type="button" id="cancelDetails">Annuler</button>
+   <button type="submit" id="saveDetails">Enregistrer</button>
+  </div>
+ </form>
+</dialog>
+</div>
+
+<script>
+const SUPABASE_URL="https://ymkfumaivbhvbyuxdvgj.supabase.co";
+const SUPABASE_KEY="sb_publishable_2Cva0jjttnk1K6fL-RebRg_7KUXbUIz";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const $=id=>document.getElementById(id);
+const statuses=[
+ ["nouvelle_demande","Nouvelle demande"],
+ ["en_attente","En attente"],
+ ["confirmee","Confirmée"],
+ ["en_cours","En cours"],
+ ["terminee","Terminée"],
+ ["annulee","Annulée"]
+];
+let appointments=[];
+
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function showError(message){$("loginError").textContent=message}
+function dateText(value){
+ if(!value)return "Non précisée";
+ const d=new Date(value);
+ return Number.isNaN(d.getTime())?"Non précisée":d.toLocaleString("fr-FR");
+}
+function statusLabel(value){
+ return statuses.find(s=>s[0]===value)?.[1]||value;
+}
+
+
+let payments = [];
+
+function money(value, currency) {
+  const n = Number(value || 0);
+  return currency === "CDF"
+    ? n.toLocaleString("fr-FR") + " CDF"
+    : "$" + n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function renderPaymentAppointmentOptions() {
+  const select = $("payAppointment");
+  if (!select) return;
+  const previous = select.value;
+  select.innerHTML = '<option value="">Sans rendez-vous lié</option>' +
+    appointments.map(a => {
+      const name = a.customer?.full_name || "Client";
+      const date = a.scheduled_at ? dateText(a.scheduled_at) : dateText(a.requested_at);
+      return '<option value="' + esc(a.id) + '">' + esc(name + " — " + date) + '</option>';
+    }).join("");
+  if (previous) select.value = previous;
+}
+
+async function loadPayments() {
+  const body = $("paymentsBody");
+  if (!body) return;
+  body.innerHTML = '<tr><td colspan="6">Chargement...</td></tr>';
+
+  let data = [];
+  let error = null;
+  let from = 0;
+  const pageSize = 1000;
+
+  while (true) {
+    const result = await db.from("payments")
+      .select("id,appointment_id,amount,currency,status,payment_method,reference,notes,paid_at,created_at")
+      .order("created_at", {ascending:false})
+      .range(from, from + pageSize - 1);
+
+    if (result.error) {
+      error = result.error;
+      break;
+    }
+
+    const batch = result.data || [];
+    data = data.concat(batch);
+
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+
+  if (error) {
+    body.innerHTML = '<tr><td colspan="6">Erreur : ' + esc(error.message) + '</td></tr>';
+    $("financeMessage").textContent = "Impossible de charger les paiements.";
+    return;
+  }
+
+  payments = data || [];
+  const usd = payments.filter(p => p.status === "paye" && p.currency === "USD")
+    .reduce((sum,p) => sum + Number(p.amount), 0);
+  const cdf = payments.filter(p => p.status === "paye" && p.currency === "CDF")
+    .reduce((sum,p) => sum + Number(p.amount), 0);
+  const pending = payments.filter(p => p.status === "en_attente").length;
+
+  $("finUsd").textContent = money(usd,"USD");
+  $("finCdf").textContent = money(cdf,"CDF");
+  $("finPending").textContent = String(pending);
+  $("finCount").textContent = String(payments.length);
+
+  body.innerHTML = payments.length ? payments.map(p => {
+    const appointment = appointments.find(a => a.id === p.appointment_id);
+    const client = appointment?.customer?.full_name || (p.appointment_id ? "Rendez-vous lié" : "Sans rendez-vous");
+    const status = p.status === "paye" ? "Payé" : p.status === "annule" ? "Annulé" : "En attente";
+    const date = dateText(p.paid_at || p.created_at);
+    const action = p.status === "en_attente"
+      ? '<button type="button" class="finance-pay-btn" data-payment-id="' + esc(p.id) + '">Marquer payé</button>'
+      : "—";
+    return '<tr><td>' + esc(date) + '</td><td>' + esc(client) + '</td><td>' + esc(money(p.amount,p.currency)) + '</td><td>' + status + '</td><td>' + esc(p.payment_method || "—") + '</td><td>' + action + '</td></tr>';
+  }).join("") : '<tr><td colspan="6">Aucun paiement enregistré.</td></tr>';
+}
+
+$("paymentForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const amount = Number($("payAmount").value);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    $("financeMessage").textContent = "Saisis un montant supérieur à zéro.";
+    return;
+  }
+  const status = $("payStatus").value;
+  const payload = {
+    appointment_id: $("payAppointment").value || null,
+    amount,
+    currency: $("payCurrency").value,
+    status,
+    payment_method: $("payMethod").value || null,
+    reference: $("payReference").value.trim() || null,
+    notes: $("payNotes").value.trim() || null,
+    paid_at: status === "paye" ? new Date().toISOString() : null
+  };
+  const {error} = await db.from("payments").insert(payload);
+  if (error) {
+    $("financeMessage").textContent = "Erreur : " + error.message;
+    return;
+  }
+  $("paymentForm").reset();
+  $("financeMessage").textContent = "Paiement enregistré avec succès.";
+  await loadPayments();
+});
+
+$("paymentsBody").addEventListener("click", async e => {
+  const button = e.target.closest("[data-payment-id]");
+  if (!button) return;
+  button.disabled = true;
+  const {error} = await db.from("payments")
+    .update({status:"paye", paid_at:new Date().toISOString()})
+    .eq("id", button.dataset.paymentId);
+  if (error) {
+    $("financeMessage").textContent = "Erreur : " + error.message;
+    button.disabled = false;
+    return;
+  }
+  $("financeMessage").textContent = "Paiement marqué comme payé.";
+  await loadPayments();
+});
+
+async function checkSession(){
+ const {data:{session}}=await db.auth.getSession();
+ if(session) await openAdmin(session.user);
+}
+async function openAdmin(user){
+ $("loginError").textContent="";
+ const {data:profile,error}=await db.from("profiles")
+  .select("full_name,role").eq("id",user.id).single();
+
+ if(error||!profile||!["admin","staff"].includes(profile.role)){
+  console.error("Diagnostic profil :", {userId:user.id,error,profile});
+  $("adminView").classList.add("hidden");
+  $("loginView").classList.remove("hidden");
+  showError("Diagnostic : UID connecté = "+user.id+" | Erreur = "+(error?.message||"Profil absent ou rôle non autorisé"));
+  return;
+ }
+ $("loginView").classList.add("hidden");
+ $("adminView").classList.remove("hidden");
+ $("welcomeName").textContent=(profile.full_name||user.email)+" · "+profile.role;
+ await loadAppointments();
+ await loadPayments();
+}
+
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const btn=$("loginBtn");
+ btn.disabled=true;btn.textContent="Connexion...";
+ showError("");
+ const {data,error}=await db.auth.signInWithPassword({
+  email:$("email").value.trim(),
+  password:$("password").value
+ });
+ btn.disabled=false;btn.textContent="Se connecter";
+ if(error){showError("Connexion impossible : vérifiez votre adresse e-mail et votre mot de passe.");return}
+ await openAdmin(data.user);
+});
+
+async function loadAppointments(){
+ $("resultInfo").textContent="Chargement...";
+ $("appointmentsBody").innerHTML='<tr><td colspan="7" class="empty">Chargement...</td></tr>';
+
+ const {data:rows,error}=await db.from("appointments")
+  .select("id,customer_id,vehicle_id,service_id,requested_at,scheduled_at,status,customer_notes,admin_notes")
+  .order("requested_at",{ascending:false}).limit(200);
+
+ if(error){
+  $("appointmentsBody").innerHTML='<tr><td colspan="7" class="empty">Erreur : '+esc(error.message)+'</td></tr>';
+  $("resultInfo").textContent="Diagnostic Supabase : "+error.message;
+  console.error("Erreur chargement rendez-vous :", error);
+  return;
+ }
+ appointments=rows||[];
+
+ const customerIds=[...new Set(appointments.map(a=>a.customer_id).filter(Boolean))];
+ const vehicleIds=[...new Set(appointments.map(a=>a.vehicle_id).filter(Boolean))];
+ const serviceIds=[...new Set(appointments.map(a=>a.service_id).filter(Boolean))];
+
+ const [cr,vr,sr]=await Promise.all([
+  customerIds.length?db.from("customers").select("id,full_name,phone").in("id",customerIds):Promise.resolve({data:[]}),
+  vehicleIds.length?db.from("vehicles").select("id,make,model,plate").in("id",vehicleIds):Promise.resolve({data:[]}),
+  serviceIds.length?db.from("services").select("id,name").in("id",serviceIds):Promise.resolve({data:[]})
+ ]);
+ const customers=Object.fromEntries((cr.data||[]).map(x=>[x.id,x]));
+ const vehicles=Object.fromEntries((vr.data||[]).map(x=>[x.id,x]));
+ const services=Object.fromEntries((sr.data||[]).map(x=>[x.id,x]));
+
+ appointments=appointments.map(a=>({...a,customer:customers[a.customer_id],vehicle:vehicles[a.vehicle_id],service:services[a.service_id]}));
+ renderPaymentAppointmentOptions();
+
+ $("total").textContent=appointments.length;
+ $("newCount").textContent=appointments.filter(a=>a.status==="nouvelle_demande").length;
+ $("confirmed").textContent=appointments.filter(a=>a.status==="confirmee").length;
+ $("finished").textContent=appointments.filter(a=>a.status==="terminee").length;
+ renderAppointments();
+}
+
+function renderAppointments(){
+ const term=$("search").value.trim().toLowerCase();
+ const filter=$("filter").value;
+ const rows=appointments.filter(a=>{
+  const hay=[a.customer?.full_name,a.customer?.phone,a.vehicle?.plate,a.vehicle?.make,a.vehicle?.model,a.service?.name].join(" ").toLowerCase();
+  return (!term||hay.includes(term))&&(!filter||a.status===filter);
+ });
+ $("resultInfo").textContent=rows.length+" rendez-vous affiché(s) sur "+appointments.length;
+ if(!rows.length){
+  $("appointmentsBody").innerHTML='<tr><td colspan="7" class="empty">Aucun rendez-vous trouvé.</td></tr>';
+  return;
+ }
+ $("appointmentsBody").innerHTML=rows.map(a=>{
+  let phone=String(a.customer?.phone||"").replace(/\D/g,"");
+  if(/^0\d{9}$/.test(phone))phone="243"+phone.slice(1);
+  const name=a.customer?.full_name||"Client";
+  const vehicle=[a.vehicle?.make,a.vehicle?.model].filter(Boolean).join(" ")||"Non précisé";
+  const plate=a.vehicle?.plate||"Non précisée";
+  const service=a.service?.name||"Non précisée";
+  const date=dateText(a.scheduled_at);
+  const message=`Bonjour ${name}, ici CLINIC-AUTO. Nous vous contactons au sujet de votre rendez-vous.\nVéhicule : ${vehicle}\nPlaque : ${plate}\nPrestation : ${service}\nDate prévue : ${date}\nMerci de votre confiance !`;
+  const wa=phone?`https://wa.me/${phone}?text=${encodeURIComponent(message)}`:"";
+  return `
+ <tr>
+  <td><strong>${esc(name)}</strong><br><span class="muted">${esc(a.customer_notes||"")}</span></td>
+  <td>${esc(a.customer?.phone||"—")}</td>
+  <td>${esc(vehicle)}<br><strong>${esc(plate)}</strong></td>
+  <td>${esc(service)}</td>
+  <td>${esc(date)}</td>
+  <td><select class="status" data-id="${esc(a.id)}" aria-label="Modifier le statut">
+   ${statuses.map(s=>`<option value="${s[0]}" ${a.status===s[0]?"selected":""}>${s[1]}</option>`).join("")}
+  </select></td>
+  <td>
+   <button type="button" class="action-btn" data-detail="${esc(a.id)}">Voir la fiche</button>
+   ${wa?`<a class="wa-btn" href="${wa}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:'<span class="muted">Téléphone absent</span>'}
+  </td>
+ </tr>`;
+ }).join("");
+}
+
+$("appointmentsBody").addEventListener("change",async e=>{
+ if(!e.target.matches("select[data-id]"))return;
+ const id=e.target.dataset.id;
+ const status=e.target.value;
+ e.target.disabled=true;
+ const {error}=await db.from("appointments").update({status}).eq("id",id);
+ e.target.disabled=false;
+ if(error){
+  alert("Modification refusée : "+error.message);
+  await loadAppointments();
+  return;
+ }
+ const item=appointments.find(a=>a.id===id);
+ if(item)item.status=status;
+ $("newCount").textContent=appointments.filter(a=>a.status==="nouvelle_demande").length;
+ $("confirmed").textContent=appointments.filter(a=>a.status==="confirmee").length;
+ $("finished").textContent=appointments.filter(a=>a.status==="terminee").length;
+ renderAppointments();
+});
+
+
+let selectedAppointmentId=null;
+
+function localDateValue(value){
+ if(!value)return "";
+ const d=new Date(value);
+ if(Number.isNaN(d.getTime()))return "";
+ const pad=n=>String(n).padStart(2,"0");
+ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+
+  "T"+pad(d.getHours())+":"+pad(d.getMinutes());
+}
+
+function openAppointmentDetails(id){
+ const a=appointments.find(x=>x.id===id);
+ if(!a)return;
+ selectedAppointmentId=id;
+ $("detailCustomer").textContent=
+  (a.customer?.full_name||"Client inconnu")+" · "+
+  (a.customer?.phone||"Téléphone non renseigné")+" · "+
+  ([a.vehicle?.make,a.vehicle?.model].filter(Boolean).join(" ")||"Véhicule non renseigné")+
+  " · "+(a.vehicle?.plate||"Sans plaque")+" · "+(a.service?.name||"Prestation non précisée");
+ $("detailDate").value=localDateValue(a.scheduled_at);
+ $("detailCustomerNotes").value=a.customer_notes||"";
+ $("detailAdminNotes").value=a.admin_notes||"";
+ $("detailStatus").innerHTML=statuses.map(x=>
+  `<option value="${x[0]}" ${a.status===x[0]?"selected":""}>${x[1]}</option>`
+ ).join("");
+ $("appointmentDialog").showModal();
+}
+
+$("appointmentsBody").addEventListener("click",e=>{
+ const btn=e.target.closest("button[data-detail]");
+ if(btn)openAppointmentDetails(btn.dataset.detail);
+});
+
+function closeDetails(){
+ $("appointmentDialog").close();
+ selectedAppointmentId=null;
+}
+$("closeDetails").addEventListener("click",closeDetails);
+$("cancelDetails").addEventListener("click",closeDetails);
+
+$("detailsForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!selectedAppointmentId)return;
+ const btn=$("saveDetails");
+ btn.disabled=true;
+ btn.textContent="Enregistrement...";
+ const dateValue=$("detailDate").value;
+ const updates={
+  scheduled_at:dateValue?new Date(dateValue).toISOString():null,
+  status:$("detailStatus").value,
+  admin_notes:$("detailAdminNotes").value.trim()
+ };
+ const {error}=await db.from("appointments")
+  .update(updates).eq("id",selectedAppointmentId);
+ btn.disabled=false;
+ btn.textContent="Enregistrer";
+ if(error){
+  alert("Impossible d'enregistrer : "+error.message);
+  return;
+ }
+ closeDetails();
+ await loadAppointments();
+ alert("Fiche du rendez-vous mise à jour.");
+});
+
+$("search").addEventListener("input",renderAppointments);
+$("filter").addEventListener("change",renderAppointments);
+$("refreshBtn").addEventListener("click",async()=>{await loadAppointments();await loadPayments();});
+$("logoutBtn").addEventListener("click",async()=>{
+ await db.auth.signOut();
+ appointments=[];
+ $("adminView").classList.add("hidden");
+ $("loginView").classList.remove("hidden");
+ $("password").value="";
+});
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="SIGNED_OUT"){
+  $("adminView").classList.add("hidden");
+  $("loginView").classList.remove("hidden");
+ }
+});
+checkSession();
+</script>
+</body>
+</html>
