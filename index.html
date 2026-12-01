@@ -150,7 +150,7 @@ e.preventDefault();
 
 const fields=["mn","mp","mv","ml","md2","mt"];
 for(const id of fields){
-if(!$ (id).value.trim()){
+if(!$(id)||!$(id).value.trim()){
 toast("Veuillez remplir tous les champs obligatoires.");
 return;
 }
@@ -158,21 +158,16 @@ return;
 
 const plate=$("ml").value.trim().toUpperCase();
 $("ml").value=plate;
-
 if(!/^[0-9]{4}[A-Z]{2}[0-9]{2}$/.test(plate)){
-toast("Plaque invalide. Exemple : 0101AN10");
-return;
+toast("Plaque invalide. Exemple : 0101AN10");return;
 }
 
 const d=$("md2").value;
 if(d<iso(new Date())){
-toast("Choisissez une date à partir d’aujourd’hui.");
-return;
+toast("Choisissez une date à partir d’aujourd’hui.");return;
 }
-
 if(!$("ms").value){
-toast("Veuillez choisir un service.");
-return;
+toast("Veuillez choisir un service.");return;
 }
 
 const payload={
@@ -188,19 +183,39 @@ notes:$("my").value.trim()
 
 const txt=`Bonjour CLINIC-AUTO,
 
-Je me nomme : ${payload.name}. Je souhaite obtenir un rendez-vous : ${d} à ${payload.time}.
-
-Mon véhicule : ${payload.vehicle}, plaque : ${plate}.
-Service demandé : ${payload.service}.
+Je me nomme : ${payload.name}.
+Rendez-vous souhaité : ${d} à ${payload.time}.
+Véhicule : ${payload.vehicle}.
+Plaque : ${plate}.
+Service : ${payload.service}.
 Précisions : ${payload.notes||"Aucune"}.
-
-Merci de me contacter au : ${payload.phone}.
+Téléphone : ${payload.phone}.
 
 Cordialement,
 ${payload.name}`;
 
 const waUrl="https://wa.me/"+WA+"?text="+encodeURIComponent(txt);
 
+let waWindow=null;
+try{waWindow=window.open("about:blank","_blank");}catch(x){}
+
+function whatsappLink(){
+let box=$("wa-result");
+if(!box){
+box=document.createElement("div");
+box.id="wa-result";
+box.style.cssText="margin-top:15px;padding:15px;background:#fff4e8;border-radius:12px;text-align:center";
+$("booking-form").appendChild(box);
+}
+box.innerHTML="";
+const link=document.createElement("a");
+link.href=waUrl;
+link.target="_blank";
+link.rel="noopener";
+link.textContent="OUVRIR WHATSAPP POUR ENVOYER";
+link.style.cssText="display:block;padding:15px;background:#20a65a;color:white;border-radius:10px;font-weight:bold;text-decoration:none";
+box.appendChild(link);
+}
 
 toast("Enregistrement de votre demande...");
 
@@ -221,31 +236,23 @@ body:JSON.stringify(payload)
 const result=await response.json().catch(()=>({}));
 
 if(!response.ok){
-
+if(waWindow&&!waWindow.closed)waWindow.close();
 toast(result.error||"Erreur d'enregistrement. Réessayez.");
+whatsappLink();
 return;
 }
 
 toast("Demande enregistrée !");
-let box=$("wa-result");
-if(!box){
-box=document.createElement("div");
-box.id="wa-result";
-box.style.cssText="margin-top:15px;padding:15px;background:#fff4e8;border-radius:12px;text-align:center";
-$("booking-form").appendChild(box);
+if(waWindow&&!waWindow.closed){
+waWindow.location.href=waUrl;
+}else{
+whatsappLink();
 }
-box.innerHTML="";
-const link=document.createElement("a");
-link.href=waUrl;
-link.target="_blank";
-link.rel="noopener";
-link.textContent="OUVRIR WHATSAPP POUR ENVOYER";
-link.style.cssText="display:block;padding:15px;background:#20a65a;color:white;border-radius:10px;font-weight:bold;text-decoration:none";
-box.appendChild(link);
 
 }catch(error){
-if(waWindow)waWindow.close();
-alert("Erreur réseau : "+(error.message||error));
+if(waWindow&&!waWindow.closed)waWindow.close();
+toast("Erreur réseau. Votre demande n'a pas été confirmée.");
+whatsappLink();
 }
 }
 $("booking-form").addEventListener("submit",send);
