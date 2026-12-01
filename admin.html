@@ -836,7 +836,7 @@ th{background:#f5e5ce}
       win.print();
       const saved = confirm("As-tu bien enregistré le rapport au format PDF ?");
       reportGenerated = saved && isAdmin;
-      $("resetDataBtn").disabled = !reportGenerated;
+      $("resetDataBtn").disabled = !isAdmin;
       $("adminToolsMessage").textContent = saved
         ? "Rapport PDF confirmé. Réinitialisation disponible."
         : "Enregistre d'abord le rapport PDF pour continuer.";
@@ -853,7 +853,7 @@ th{background:#f5e5ce}
 });
 
 $("resetDataBtn").addEventListener("click", async () => {
-  if (!isAdmin || !reportGenerated) return;
+  if (!isAdmin) return;
   if (!confirm("ATTENTION : supprimer tous les paiements, rendez-vous, véhicules et clients ? Les services et comptes administrateurs seront conservés.")) return;
   const phrase = prompt('Pour confirmer, écris exactement : SUPPRIMER');
   if (phrase !== "SUPPRIMER") {
@@ -899,7 +899,7 @@ async function openAdmin(user){
  isAdmin = profile.role === "admin";
  reportGenerated = false;
  $("resetDataBtn").classList.toggle("hidden", !isAdmin);
- $("resetDataBtn").disabled = true;
+ $("resetDataBtn").disabled = false;
  $("adminToolsMessage").textContent = "";
  $("loginView").classList.add("hidden");
  $("adminView").classList.remove("hidden");
