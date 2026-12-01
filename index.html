@@ -114,7 +114,7 @@ dialog{border:0;border-radius:24px;width:min(620px,calc(100% - 28px));max-height
 
 <dialog id="md" aria-labelledby="booking-title"><span class="booking-grabber" aria-hidden="true"></span><button class="x np" aria-label="Fermer" onclick="$('md').close()">×</button>
 <div id="fm"><div class="booking-head"><span class="booking-icon" aria-hidden="true">▦</span><div><p class="booking-kicker">DEMANDE DE RENDEZ-VOUS</p><h2 id="booking-title">Préparez votre visite</h2><p class="booking-sub">Remplissez le formulaire ci-dessous, nous vous recontacterons pour confirmer le rendez-vous.</p></div></div>
-<form onsubmit="send(event)"><div class="two"><div class="booking-field"><label for="mn">NOM COMPLET</label><input id="mn" autocomplete="name" required placeholder="Votre nom complet"></div><div class="booking-field"><label for="mp">TÉLÉPHONE</label><input id="mp" type="tel" autocomplete="tel" inputmode="tel" required placeholder="+243 8XX XXX XXX"></div></div>
+<form id="booking-form" novalidate><div class="two"><div class="booking-field"><label for="mn">NOM COMPLET</label><input id="mn" autocomplete="name" required placeholder="Votre nom complet"></div><div class="booking-field"><label for="mp">TÉLÉPHONE</label><input id="mp" type="tel" autocomplete="tel" inputmode="tel" required placeholder="+243 8XX XXX XXX"></div></div>
 <div class="two"><div class="booking-field"><label for="mv">VÉHICULE</label><input id="mv" required placeholder="Marque et modèle"></div><div class="booking-field"><label for="ml">PLAQUE</label><input id="ml" required placeholder="Ex. 0101AN10" pattern="[0-9]{4}[A-Za-z]{2}[0-9]{2}" maxlength="8" style="text-transform:uppercase" title="Format obligatoire : 4 chiffres, 2 lettres, 2 chiffres"></div></div>
 <div class="booking-field"><label for="service-trigger">SERVICE SOUHAITÉ</label><div class="service-picker"><button class="service-trigger" id="service-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="service-menu"><span class="service-symbol">♧</span><span class="service-name" id="service-label">Sélectionnez un service</span><span class="chev" id="service-chevron">⌄</span></button><div class="service-menu" id="service-menu" role="listbox" aria-label="Choisir un service" hidden></div><select id="ms" class="service-native" tabindex="-1" aria-hidden="true"></select></div></div>
 <div class="two"><div class="booking-field"><label for="md2">DATE SOUHAITÉE</label><input id="md2" type="date" required></div><div class="booking-field"><label for="mt">HEURE SOUHAITÉE</label><input id="mt" type="time" required></div></div>
@@ -147,7 +147,14 @@ $("md").addEventListener("click",e=>{if(e.target===$("md"))$("md").close()});
 function go(u){window.location.href=u}
 async function send(e){
 e.preventDefault();
-alert('Le formulaire répond bien !');
+
+const fields=["mn","mp","mv","ml","md2","mt"];
+for(const id of fields){
+if(!$ (id).value.trim()){
+toast("Veuillez remplir tous les champs obligatoires.");
+return;
+}
+}
 
 const plate=$("ml").value.trim().toUpperCase();
 $("ml").value=plate;
@@ -163,16 +170,39 @@ toast("Choisissez une date à partir d’aujourd’hui.");
 return;
 }
 
+if(!$("ms").value){
+toast("Veuillez choisir un service.");
+return;
+}
+
 const payload={
 name:$("mn").value.trim(),
 phone:$("mp").value.trim(),
 vehicle:$("mv").value.trim(),
-plate:plate,
+plate,
 service:$("ms").value,
 date:d,
 time:$("mt").value,
 notes:$("my").value.trim()
 };
+
+const txt=`Bonjour CLINIC-AUTO,
+
+Je me nomme : ${payload.name}. Je souhaite obtenir un rendez-vous : ${d} à ${payload.time}.
+
+Mon véhicule : ${payload.vehicle}, plaque : ${plate}.
+Service demandé : ${payload.service}.
+Précisions : ${payload.notes||"Aucune"}.
+
+Merci de me contacter au : ${payload.phone}.
+
+Cordialement,
+${payload.name}`;
+
+const waUrl="https://wa.me/"+WA+"?text="+encodeURIComponent(txt);
+const waWindow=window.open("about:blank","_blank");
+
+toast("Enregistrement de votre demande...");
 
 try{
 const response=await fetch(
@@ -191,30 +221,25 @@ body:JSON.stringify(payload)
 const result=await response.json().catch(()=>({}));
 
 if(!response.ok){
-toast(result.error||"Erreur lors de l’enregistrement du rendez-vous.");
+if(waWindow)waWindow.close();
+toast(result.error||"Erreur d'enregistrement. Réessayez.");
 return;
 }
 
-const txt=`Bonjour CLINIC-AUTO,
-
-Je me nomme : ${payload.name}. Je souhaite obtenir un rendez-vous : ${d} à ${payload.time}.
-
-Mon véhicule : ${payload.vehicle}, plaque : ${plate}.
-Service demandé : ${payload.service}.
-Précisions : ${payload.notes||"Aucune"}.
-
-Merci de me contacter au : ${payload.phone}.
-
-Cordialement,
-${payload.name}`;
-
-toast("Rendez-vous enregistré !");
-go("https://wa.me/"+WA+"?text="+encodeURIComponent(txt));
+toast("Demande enregistrée ! Ouverture de WhatsApp...");
+if(waWindow&&!waWindow.closed){
+waWindow.location.href=waUrl;
+}else{
+window.location.href=waUrl;
+}
 
 }catch(error){
-toast("Connexion impossible. Vérifiez votre connexion Internet.");
+if(waWindow)waWindow.close();
+toast("Connexion impossible. Vérifiez Internet.");
 }
 }
+$("booking-form").addEventListener("submit",send);
+
 function cWA(e){e.preventDefault();go("https://wa.me/"+WA+"?text="+encodeURIComponent(`Bonjour CLINIC-AUTO.\nNom : ${$("cn").value}\nTéléphone : ${$("cp").value}\nMessage : ${$("cm").value}`))}
 document.documentElement.classList.add("js");try{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("vi");io.unobserve(e.target)}}),{threshold:.12});document.querySelectorAll(".rv").forEach(e=>io.observe(e))}catch(x){document.documentElement.classList.remove("js")}
 </script>
