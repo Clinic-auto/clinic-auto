@@ -200,7 +200,7 @@ Cordialement,
 ${payload.name}`;
 
 const waUrl="https://wa.me/"+WA+"?text="+encodeURIComponent(txt);
-const waWindow=window.open("about:blank","_blank");
+
 
 toast("Enregistrement de votre demande...");
 
@@ -221,17 +221,27 @@ body:JSON.stringify(payload)
 const result=await response.json().catch(()=>({}));
 
 if(!response.ok){
-if(waWindow)waWindow.close();
+
 toast(result.error||"Erreur d'enregistrement. Réessayez.");
 return;
 }
 
-toast("Demande enregistrée ! Ouverture de WhatsApp...");
-if(waWindow&&!waWindow.closed){
-waWindow.location.href=waUrl;
-}else{
-window.location.href=waUrl;
+toast("Demande enregistrée !");
+let box=$("wa-result");
+if(!box){
+box=document.createElement("div");
+box.id="wa-result";
+box.style.cssText="margin-top:15px;padding:15px;background:#fff4e8;border-radius:12px;text-align:center";
+$("booking-form").appendChild(box);
 }
+box.innerHTML="";
+const link=document.createElement("a");
+link.href=waUrl;
+link.target="_blank";
+link.rel="noopener";
+link.textContent="OUVRIR WHATSAPP POUR ENVOYER";
+link.style.cssText="display:block;padding:15px;background:#20a65a;color:white;border-radius:10px;font-weight:bold;text-decoration:none";
+box.appendChild(link);
 
 }catch(error){
 if(waWindow)waWindow.close();
