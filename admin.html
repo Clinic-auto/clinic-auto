@@ -529,7 +529,7 @@ tbody tr:hover{background:#fffaf3}
   <p>Exporter les données de CLINIC-AUTO ou préparer une réinitialisation.</p>
   <div class="admin-tools-actions">
     <button type="button" id="reportBtn">Générer le rapport PDF</button>
-    <button type="button" id="resetDataBtn" class="danger-btn hidden" disabled>Réinitialiser les données</button>
+    <button type="button" id="resetDataBtn" class="danger-btn hidden">Réinitialiser les données</button>
   </div>
   <p id="adminToolsMessage" role="status"></p>
 </section>
@@ -898,8 +898,12 @@ async function openAdmin(user){
  }
  isAdmin = profile.role === "admin";
  reportGenerated = false;
- $("resetDataBtn").classList.toggle("hidden", !isAdmin);
- $("resetDataBtn").disabled = false;
+ const resetButton = $("resetDataBtn");
+ resetButton.classList.toggle("hidden", !isAdmin);
+ resetButton.removeAttribute("disabled");
+ resetButton.disabled = false;
+ resetButton.style.opacity = "1";
+ resetButton.style.pointerEvents = "auto";
  $("adminToolsMessage").textContent = "";
  $("loginView").classList.add("hidden");
  $("adminView").classList.remove("hidden");
