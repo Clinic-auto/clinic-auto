@@ -962,11 +962,9 @@ resetConfirmBtn.addEventListener("click", async () => {
       ? "Réinitialisation vérifiée : les quatre tables sont vides."
       : "Attention : certaines données restent présentes.";
 
-    $("resetModalMessage").textContent =
-      "Résultat Supabase : " + JSON.stringify(data) +
-      "\n\n" + remaining.join("\n") +
-      (allEmpty ? "\n\nRéinitialisation vérifiée avec succès." :
-       "\n\nDes lignes restent présentes. Aucune nouvelle suppression automatique.");
+    $("resetModalMessage").textContent = allEmpty
+      ? "Réinitialisation terminée avec succès. Toutes les données opérationnelles ont été supprimées."
+      : "Réinitialisation partielle. Certaines données sont encore présentes. Veuillez contacter l’administrateur.";
 
     resetConfirmBtn.textContent = "Terminé";
     resetConfirmBtn.disabled = true;
