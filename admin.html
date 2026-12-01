@@ -445,7 +445,32 @@ tbody tr:hover{background:#fffaf3}
 .admin-tools-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
 .danger-btn{background:#a32626;color:#fff;box-shadow:none}
 #adminToolsMessage{font-size:13px;color:#777}
-\n</style>
+\n
+.reset-modal{position:fixed;inset:0;z-index:1000;background:rgba(8,8,8,.78);backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px}
+.reset-modal.hidden{display:none!important}
+.reset-card{width:100%;max-width:470px;background:#fff;border-radius:22px;padding:28px;box-shadow:0 25px 90px #0006;animation:resetAppear .2s ease}
+@keyframes resetAppear{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.reset-warning-icon{width:48px;height:48px;border-radius:15px;background:#fff0ed;color:#bd2929;display:grid;place-items:center;font-size:27px;font-weight:900;margin-bottom:16px}
+.reset-eyebrow{font-size:10px;font-weight:900;letter-spacing:2px;color:#b32626}
+.reset-card h2{font-size:23px;margin:8px 0;color:#171717}
+.reset-description{font-size:13px;line-height:1.6;color:#686868}
+.reset-list{border:1px solid #eee;border-radius:13px;overflow:hidden;margin:17px 0}
+.reset-list div{display:flex;justify-content:space-between;gap:10px;padding:11px 13px;border-bottom:1px solid #eee;font-size:13px}
+.reset-list div:last-child{border:0}
+.reset-list b{color:#b32626;font-size:11px}
+.reset-preserve{background:#f1f8f1;color:#28633a;padding:12px;border-radius:10px;font-size:12px;line-height:1.5;margin-bottom:17px}
+.reset-card label{margin:0 0 8px}
+.reset-card input{width:100%;padding:14px;border:1px solid #ddd;border-radius:10px}
+.reset-card input:focus{border-color:#b32626;outline:2px solid #b3262620}
+.reset-modal-message{font-size:12px;line-height:1.5;color:#b32626;white-space:pre-line}
+.reset-modal-actions{display:flex;gap:10px;margin-top:18px}
+.reset-modal-actions button{flex:1;padding:13px 10px;font-size:12px}
+.reset-cancel{background:#eee;color:#333;box-shadow:none}
+.reset-confirm{background:#b32626;color:#fff;box-shadow:none}
+.reset-confirm:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:420px){.reset-card{padding:21px}.reset-card h2{font-size:20px}.reset-modal-actions{flex-direction:column}}
+
+</style>
 </head>
 <body>
 
@@ -533,6 +558,29 @@ tbody tr:hover{background:#fffaf3}
   </div>
   <p id="adminToolsMessage" role="status"></p>
 </section>
+
+<div id="resetModal" class="reset-modal hidden" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+  <div class="reset-card">
+    <div class="reset-warning-icon">!</div>
+    <div class="reset-eyebrow">MAINTENANCE ADMINISTRATEUR</div>
+    <h2 id="resetTitle">Réinitialiser les données ?</h2>
+    <p class="reset-description">Cette opération est définitive. Les données suivantes seront supprimées :</p>
+    <div class="reset-list">
+      <div><span>Rendez-vous</span><b>Tout supprimer</b></div>
+      <div><span>Clients</span><b>Tout supprimer</b></div>
+      <div><span>Véhicules</span><b>Tout supprimer</b></div>
+      <div><span>Paiements</span><b>Tout supprimer</b></div>
+    </div>
+    <div class="reset-preserve">Les prestations, les comptes administrateurs et les profils seront conservés.</div>
+    <label for="resetConfirmInput">Pour confirmer, écris <strong>SUPPRIMER</strong></label>
+    <input id="resetConfirmInput" type="text" autocomplete="off" placeholder="Tape SUPPRIMER">
+    <p id="resetModalMessage" class="reset-modal-message" role="status"></p>
+    <div class="reset-modal-actions">
+      <button type="button" id="cancelResetBtn" class="reset-cancel">Annuler</button>
+      <button type="button" id="confirmResetBtn" class="reset-confirm" disabled>Supprimer définitivement</button>
+    </div>
+  </div>
+</div>
 
 <section class="panel">
   <div class="panel-head">
@@ -852,32 +900,86 @@ th{background:#f5e5ce}
   }
 });
 
-$("resetDataBtn").addEventListener("click", async () => {
+const resetModal = $("resetModal");
+const resetInput = $("resetConfirmInput");
+const resetConfirmBtn = $("confirmResetBtn");
+
+$("resetDataBtn").addEventListener("click", () => {
   if (!isAdmin) return;
-  if (!confirm("ATTENTION : supprimer tous les paiements, rendez-vous, véhicules et clients ? Les services et comptes administrateurs seront conservés.")) return;
-  const phrase = prompt('Pour confirmer, écris exactement : SUPPRIMER');
-  if (phrase !== "SUPPRIMER") {
-    alert("Réinitialisation annulée.");
-    return;
+  resetInput.value = "";
+  resetConfirmBtn.disabled = true;
+  resetConfirmBtn.textContent = "Supprimer définitivement";
+  $("resetModalMessage").textContent = "";
+  resetModal.classList.remove("hidden");
+  resetInput.focus();
+});
+
+$("cancelResetBtn").addEventListener("click", () => {
+  resetModal.classList.add("hidden");
+});
+
+resetInput.addEventListener("input", () => {
+  resetConfirmBtn.disabled = resetInput.value.trim() !== "SUPPRIMER";
+});
+
+resetConfirmBtn.addEventListener("click", async () => {
+  if (!isAdmin || resetInput.value.trim() !== "SUPPRIMER") return;
+
+  resetConfirmBtn.disabled = true;
+  $("cancelResetBtn").disabled = true;
+  resetConfirmBtn.textContent = "Suppression en cours...";
+  $("resetModalMessage").textContent = "Connexion à la base de données...";
+
+  try {
+    const {data, error} = await db.rpc("admin_reset_operational_data");
+    if (error) throw error;
+
+    $("resetModalMessage").textContent =
+      "Suppression exécutée. Vérification des tables...";
+
+    const checks = await Promise.all([
+      db.from("payments").select("id", {count:"exact", head:true}),
+      db.from("appointments").select("id", {count:"exact", head:true}),
+      db.from("vehicles").select("id", {count:"exact", head:true}),
+      db.from("customers").select("id", {count:"exact", head:true})
+    ]);
+
+    const names = ["Paiements", "Rendez-vous", "Véhicules", "Clients"];
+    const errors = checks.filter(x => x.error);
+    if (errors.length) {
+      throw new Error("Suppression exécutée, mais vérification impossible : " +
+        errors.map(x => x.error.message).join(" | "));
+    }
+
+    const remaining = checks.map((x,i) => names[i] + " restants : " + (x.count ?? "inconnu"));
+    const allEmpty = checks.every(x => x.count === 0);
+
+    await loadAppointments();
+    await loadPayments();
+
+    reportGenerated = false;
+    $("adminToolsMessage").textContent = allEmpty
+      ? "Réinitialisation vérifiée : les quatre tables sont vides."
+      : "Attention : certaines données restent présentes.";
+
+    $("resetModalMessage").textContent =
+      "Résultat Supabase : " + JSON.stringify(data) +
+      "\n\n" + remaining.join("\n") +
+      (allEmpty ? "\n\nRéinitialisation vérifiée avec succès." :
+       "\n\nDes lignes restent présentes. Aucune nouvelle suppression automatique.");
+
+    resetConfirmBtn.textContent = "Terminé";
+    resetConfirmBtn.disabled = true;
+    $("cancelResetBtn").disabled = false;
+    $("cancelResetBtn").textContent = "Fermer";
+
+  } catch (error) {
+    console.error("Erreur réinitialisation :", error);
+    $("resetModalMessage").textContent = "ÉCHEC : " + error.message;
+    resetConfirmBtn.textContent = "Réessayer";
+    resetConfirmBtn.disabled = resetInput.value.trim() !== "SUPPRIMER";
+    $("cancelResetBtn").disabled = false;
   }
-
-  const btn=$("resetDataBtn");
-  btn.disabled=true;
-  btn.textContent="Réinitialisation...";
-  const {data,error}=await db.rpc("admin_reset_operational_data");
-  btn.textContent="Réinitialiser les données";
-
-  if(error) {
-    $("adminToolsMessage").textContent="Erreur : "+error.message;
-    btn.disabled=false;
-    return;
-  }
-
-  reportGenerated=false;
-  $("adminToolsMessage").textContent="Réinitialisation terminée : "+JSON.stringify(data);
-  await loadAppointments();
-  await loadPayments();
-  alert("Les données opérationnelles ont été réinitialisées.");
 });
 
 async function checkSession(){
