@@ -121,8 +121,7 @@ dialog{border:0;border-radius:24px;width:min(620px,calc(100% - 28px));max-height
 <div class="booking-field"><label for="my">SYMPTÔMES / PRÉCISIONS</label><textarea id="my" rows="3" maxlength="250" placeholder="Décrivez le problème constaté ou votre demande (bruit, voyant, panne, etc.)"></textarea><div class="char-count"><span id="my-count">0</span>/250</div></div>
 <div class="booking-notice"><span aria-hidden="true">ⓘ</span><div><strong>Important</strong>Ce n’est pas une réservation confirmée. Notre équipe vous contactera pour validation.</div></div>
 <button class="btn booking-submit" type="submit"><span aria-hidden="true">➤</span> ENVOYER LA DEMANDE</button></form></div>
-<div id="tk" hidden></div></dialog>
-<div id="toast" role="status"></div>
+<div id="tk" hidden></div><div id="toast" role="status"></div></dialog>
 <script>
 const WA="243835760669",SV=[["gear","Diagnostic moteur","Lecture des codes défauts OBD-II et analyse électronique du moteur."],["rg","Système ABS","Contrôle des capteurs et du calculateur antiblocage."],["sh","Airbags","Diagnostic des circuits et des voyants d’airbags."],["chip","Boîte automatique","Recherche des défauts électroniques de la transmission."],["bolt","Électricité et batteries","Circuits, alternateurs, démarreurs, batteries et hybrides."],["key","Programmation des clés","Programmation de clés pour votre véhicule."]];
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
