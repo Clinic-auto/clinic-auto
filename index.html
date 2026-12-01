@@ -235,7 +235,7 @@ window.location.href=waUrl;
 
 }catch(error){
 if(waWindow)waWindow.close();
-toast("Connexion impossible. Vérifiez Internet.");
+alert("Erreur réseau : "+(error.message||error));
 }
 }
 $("booking-form").addEventListener("submit",send);
